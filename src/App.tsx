@@ -204,6 +204,62 @@ export default function App() {
     ? Math.min(1, Math.max(0.38, (viewportWidth - 24) / canvasConfig.width))
     : zoomLevel;
 
+  // Track mobile bottom dock + open popover height so floating round action buttons never overlap the option sheet
+  const [mobileDockHeight, setMobileDockHeight] = useState<number>(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isMobileViewport) {
+      setMobileDockHeight(0);
+      return;
+    }
+
+    const dockEl = document.getElementById('mobile-samsung-notes-dock');
+    if (!dockEl) return;
+
+    const updateDockHeight = () => {
+      if (window.innerWidth >= 768) {
+        setMobileDockHeight(0);
+        return;
+      }
+      const height = Math.round(dockEl.getBoundingClientRect().height);
+      setMobileDockHeight(height > 0 ? height : 0);
+    };
+
+    updateDockHeight();
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateDockHeight);
+      ro.observe(dockEl);
+    }
+
+    window.addEventListener('resize', updateDockHeight);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateDockHeight);
+    };
+  }, [isMobileViewport]);
+
+  const rawMobileFabBottom = isMobileViewport
+    ? Math.max(
+        80,
+        mobileDockHeight > 0 ? mobileDockHeight + 12 : 80,
+        keyboardOffset > 80 ? keyboardOffset + 14 : 0
+      )
+    : undefined;
+
+  const mobileFabBottom =
+    rawMobileFabBottom !== undefined && typeof window !== 'undefined'
+      ? Math.min(rawMobileFabBottom, Math.max(80, window.innerHeight - 130))
+      : rawMobileFabBottom;
+
+  const mobileStageBottomPadding = isMobileViewport
+    ? Math.max(
+        keyboardOffset > 80 ? keyboardOffset + 100 : 0,
+        mobileDockHeight > 110 ? mobileDockHeight + 84 : 0
+      )
+    : 0;
+
   // Left, Center, Right Bubble Saved Default Formatting State (Persisted)
   const [savedSideStyles, setSavedSideStyles] = useState<DefaultSideStyles>(loadSavedSideStyles);
 
@@ -1577,8 +1633,8 @@ export default function App() {
               overscrollBehaviorX: 'none',
               touchAction: 'pan-y',
               paddingBottom:
-                isMobileViewport && keyboardOffset > 80
-                  ? `${keyboardOffset + 100}px`
+                mobileStageBottomPadding > 176
+                  ? `${mobileStageBottomPadding}px`
                   : undefined,
             }}
             onScroll={(e) => {
@@ -1703,12 +1759,10 @@ export default function App() {
           {/* Bottom-right Floating Action Bar: Mobile auxiliary options (위치, 이미지, 복사, 삭제) + (+) Add Button */}
           <div
             id="mobile-bubble-actions-fab"
-            className="fixed md:absolute bottom-20 right-3 sm:right-5 md:bottom-7 md:right-7 z-45 flex items-center gap-1.5 sm:gap-2 pointer-events-auto"
+            className="fixed md:absolute bottom-20 right-3 sm:right-5 md:bottom-7 md:right-7 z-[39] flex items-center gap-1.5 sm:gap-2 pointer-events-auto"
             style={{
               bottom:
-                isMobileViewport && keyboardOffset > 80
-                  ? `${keyboardOffset + 14}px`
-                  : undefined,
+                mobileFabBottom !== undefined ? `${mobileFabBottom}px` : undefined,
               transition:
                 isMobileViewport
                   ? 'bottom 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1)'
